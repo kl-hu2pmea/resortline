@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>リゾートライン放送</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="放送">
+<meta name="theme-color" content="#12356b">
+<style>
+:root{--navy:#12356b;--sky:#7cc6ee;--pale:#eaf6fd;--gold:#f5c542;--ink:#0d2549}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100dvh;background:linear-gradient(var(--navy),#1d5a9c);color:#fff;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 16px)}
+.tabs{display:flex;gap:8px;padding:14px 0}
+.tabs button{flex:1;padding:14px;border:2px solid var(--sky);border-radius:99px;background:none;color:var(--sky);font-size:17px;font-weight:700}
+.tabs button.on{background:var(--sky);color:var(--navy)}
+.win{position:relative;margin:8px auto 22px;width:min(100%,360px);aspect-ratio:1.18;color:var(--ink);text-align:center}
+.win i{position:absolute;background:var(--pale);border:6px solid var(--sky);border-radius:50%}
+.win .h{left:14%;right:14%;top:22%;bottom:0;border-radius:50%}
+.win .e1{left:0;top:0;width:36%;aspect-ratio:1}.win .e2{right:0;top:0;width:36%;aspect-ratio:1}
+.win .t{position:absolute;inset:34% 18% 8%;display:flex;flex-direction:column;justify-content:center;gap:6px;z-index:2}
+.win .t b{font-size:21px;line-height:1.25}.win .t span{font-size:13px;color:#3a6490}
+.nx{text-align:center;margin:-8px 0 18px;font-size:14px;color:var(--sky);min-height:1.4em}
+.g{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.g .w{grid-column:1/-1}
+.g button{padding:22px 8px;border:0;border-radius:18px;background:#fff;color:var(--navy);font-size:20px;font-weight:800;box-shadow:0 5px 0 #8fb6d6}
+.g button.gold{background:var(--gold);box-shadow:0 5px 0 #b8902a}
+.g button.stop{background:#ffb3a8;box-shadow:0 5px 0 #c27468}
+.g button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #8fb6d6}
+.g button:disabled{opacity:.35}
+select{width:100%;padding:14px;border-radius:14px;border:2px solid var(--sky);background:var(--pale);color:var(--ink);font-size:17px}
+label{display:block;margin:0 0 6px;font-size:13px;color:var(--sky)}
+details{margin-top:26px;font-size:14px}summary{color:var(--sky)}
+#miss{margin:8px 0;color:#ffd9d4;line-height:1.6}
+#ov{position:fixed;inset:0;background:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:9;padding:24px;text-align:center}
+#ov button{padding:20px 40px;border:0;border-radius:99px;background:var(--gold);color:var(--ink);font-size:22px;font-weight:800}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);background:#fff;color:var(--ink);padding:12px;border-radius:12px;display:none;z-index:10;text-align:center}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="ov"><div style="font-size:26px;font-weight:800">リゾートライン放送</div>
+<button id="go">タップして開始</button>
+<div id="ovm" style="font-size:14px;color:#ffd9d4"></div></div>
+<div class="tabs"><button id="tS" class="on">駅モード</button><button id="tC">車内モード</button></div>
+<div class="win"><i class="e1"></i><i class="e2"></i><i class="h"></i><div class="t"><b id="st"></b><span id="sub"></span></div></div>
+<div class="nx" id="nx"></div>
+<section id="S" class="g"><button id="bAp">接近</button><button id="bDp" class="gold">発車</button><button id="sS" class="stop w">放送停止</button></section>
+<section id="C" hidden>
+<div style="margin-bottom:14px"><label for="sel">BGM</label><select id="sel"><option>BGM1</option><option>BGM2</option><option>BGM3</option></select></div>
+<div class="g"><button id="bCl">閉扉</button><button id="bOp">開扉</button><button id="bNx" class="gold w">次へ</button><button id="bSe">ドア啓発</button><button id="sC" class="stop">放送停止</button></div></section>
+<details id="dt"><summary>音声ファイル</summary>
+<p><input type="file" id="fi" accept="audio/*,.mp3" multiple></p><div id="miss"></div></details>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const ST=['リゾートゲートウェイ・ステーション','東京ディズニーランド・ステーション','ベイサイド・ステーション','東京ディズニーシー・ステーション'];
+const SEQ=['NEXTMRCB','ARRIVEMRCB','NEXTMRCC','ARRIVEMRCC','NEXTMRCD','ARRIVEMRCD','NEXTMRCA','ARRIVEMRCA'];
+const NEED=['BGM','housou_normal','hassha','BGM1','BGM2','BGM3','OPEN','SEAOPEN',...SEQ];
+const key=n=>n.normalize('NFKC').replace(/\.[^.]+$/,'').toLowerCase();
+const db=new Promise((ok,ng)=>{const r=indexedDB.open('rl',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=ng});
+const idb=async(m,fn)=>{const d=await db;return new Promise((ok,ng)=>{const t=d.transaction('f',m);const r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=ng})};
+let ctx,bg,bgSrc,one,bufs={},mode='S';
+const S={ann:false},C={open:true,idx:0,need:false,duck:false,ann:false,busy:false,t:0};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500)}
+async function missing(){const ks=await idb('readonly',s=>s.getAllKeys());const m=NEED.filter(n=>!ks.includes(n.toLowerCase()));
+ $('#miss').textContent=m.length?'未登録: '+m.join(', '):'すべて登録済み';$('#ovm').textContent=m.length?'音声ファイルが未登録です。開始後「音声ファイル」から読み込んでください。':'';if(m.length)$('#dt').open=true}
+$('#fi').onchange=async e=>{for(const f of e.target.files){const k=key(f.name);if(NEED.some(n=>n.toLowerCase()==k)){const a=await f.arrayBuffer();await idb('readwrite',s=>s.put(a,k));delete bufs[k]}}e.target.value='';missing()};
+async function buf(n){n=n.toLowerCase();if(bufs[n])return bufs[n];const a=await idb('readonly',s=>s.get(n));if(!a)throw n;return bufs[n]=await ctx.decodeAudioData(a.slice(0))}
+function fade(v,s){const g=bg.gain,t=ctx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+s)}
+function stopBgm(){try{bgSrc&&bgSrc.stop()}catch(e){}bgSrc=null}
+async function bgm(n,v){stopBgm();bg.gain.cancelScheduledValues(0);bg.gain.value=v;try{const s=ctx.createBufferSource();s.buffer=await buf(n);s.loop=true;s.connect(bg);s.start();bgSrc=s}catch(e){toast(n+'.mp3 が未登録です')}}
+function play(n,kind){return new Promise(async ok=>{try{const s=ctx.createBufferSource();s.buffer=await buf(n);s.connect(ctx.destination);one={s,kind};s.onended=()=>{one=null;ok()};s.start()}catch(e){toast(n+'.mp3 が未登録です');ok()}})}
+const stopAnn=()=>{if(one&&one.kind=='ann')try{one.s.stop()}catch(e){}};
+// 駅モード
+async function stn(n){if(S.ann||!ctx)return;S.ann=true;ui();fade(.5,1);await play(n,'ann');S.ann=false;fade(1,1);ui()}
+// 車内モード
+const cv=()=>C.duck?.5:(C.ann?.8:1);
+async function car(n,kind,after){if(C.busy)return;C.busy=true;C.ann=kind=='ann';fade(cv(),1);ui();await play(n,kind);C.ann=false;after&&after();C.busy=false;fade(cv(),after?3:1);ui()}
+const arrive=()=>{C.duck=true;C.need=true};
+$('#bNx').onclick=()=>{if($('#bNx').disabled)return;const n=SEQ[C.idx];C.idx=(C.idx+1)%8;car(n,'ann',n[0]=='A'?arrive:null)};
+$('#bOp').onclick=()=>{if($('#bOp').disabled)return;C.open=true;car('OPEN','chime')};
+$('#bCl').onclick=()=>{if($('#bCl').disabled)return;C.open=false;clearTimeout(C.t);C.t=setTimeout(()=>{C.duck=false;fade(cv(),3);C.t=0},5000);car('OPEN','chime')};
+$('#bSe').onclick=()=>{if(!$('#bSe').disabled)car('SEAOPEN','ann')};
+$('#bAp').onclick=()=>stn('housou_normal');$('#bDp').onclick=()=>stn('hassha');
+$('#sS').onclick=stopAnn;$('#sC').onclick=stopAnn;
+$('#sel').onchange=()=>{if(ctx&&mode=='C')bgm($('#sel').value,cv())};
+function ui(){const r=C.idx%2,s=ST[Math.floor(C.idx/2)%4];
+ if(mode=='S'){$('#st').textContent='駅モード';$('#sub').textContent='BGM再生中';$('#nx').textContent='';}
+ else{$('#st').textContent=r?ST[Math.floor(C.idx/2)%4]+'発':s;$('#sub').textContent=r?'走行中 → '+ST[(Math.floor(C.idx/2)+1)%4]:(C.open?'ドア開':'ドア閉');
+  $('#nx').textContent='次の放送: '+SEQ[C.idx].replace(/^(NEXT|ARRIVE)MRC(.)/,(m,a,b)=>ST['BCDA'.indexOf(b)==3?0:'ABCD'.indexOf(b)]+(a=='NEXT'?' 発車案内':' 到着'));}
+ const b=C.busy;$('#bCl').disabled=b||!C.open;$('#bOp').disabled=b||C.open||!C.need;
+ $('#bNx').disabled=b||C.open||C.need;$('#bSe').disabled=b||!C.open;$('#sC').disabled=!(one&&one.kind=='ann');
+ $('#bAp').disabled=$('#bDp').disabled=S.ann;$('#sS').disabled=!(one&&one.kind=='ann')}
+async function setMode(m){mode=m;stopAnn();if(one)try{one.s.stop()}catch(e){}S.ann=false;C.ann=false;C.busy=false;
+ if(C.t){clearTimeout(C.t);C.t=0;C.duck=false}
+ $('#tS').classList.toggle('on',m=='S');$('#tC').classList.toggle('on',m=='C');$('#S').hidden=m!='S';$('#C').hidden=m!='C';ui();
+ await bgm(m=='S'?'BGM':$('#sel').value,m=='S'?1:cv())}
+$('#tS').onclick=()=>ctx&&mode!='S'&&setMode('S');$('#tC').onclick=()=>ctx&&mode!='C'&&setMode('C');
+setInterval(()=>{if(one!==undefined)ui()},500);
+$('#go').onclick=async()=>{try{navigator.audioSession&&(navigator.audioSession.type='playback')}catch(e){}
+ ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();bg=ctx.createGain();bg.connect(ctx.destination);
+ const w=new DataView(new ArrayBuffer(44+8000));'RIFF'.split('').forEach((c,i)=>w.setUint8(i,c.charCodeAt()));w.setUint32(4,8036,true);'WAVEfmt '.split('').forEach((c,i)=>w.setUint8(8+i,c.charCodeAt()));w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,8000,true);w.setUint32(28,8000,true);w.setUint16(32,1,true);w.setUint16(34,8,true);'data'.split('').forEach((c,i)=>w.setUint8(36+i,c.charCodeAt()));w.setUint32(40,8000,true);for(let i=44;i<8044;i++)w.setUint8(i,128);
+ const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));a.loop=true;a.play().catch(()=>{});
+ if('mediaSession'in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'リゾートライン放送',artist:'車内・駅放送'});
+  navigator.mediaSession.setActionHandler('play',()=>{ctx.resume();a.play()});navigator.mediaSession.setActionHandler('pause',()=>{});}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){ctx.resume();a.play().catch(()=>{})}});
+ $('#ov').hidden=true;setMode('S')};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+missing();ui();
+</script></body></html>

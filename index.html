@@ -66,8 +66,10 @@ async function missing(){const ks=await idb('readonly',s=>s.getAllKeys());const 
 $('#fi').onchange=async e=>{for(const f of e.target.files){const k=key(f.name);if(NEED.some(n=>n.toLowerCase()==k)){const a=await f.arrayBuffer();await idb('readwrite',s=>s.put(a,k));delete bufs[k]}}e.target.value='';missing()};
 async function buf(n){n=n.toLowerCase();if(bufs[n])return bufs[n];const a=await idb('readonly',s=>s.get(n));if(!a)throw n;return bufs[n]=await ctx.decodeAudioData(a.slice(0))}
 function fade(v,s){const g=bg.gain,t=ctx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+s)}
-function stopBgm(){try{bgSrc&&bgSrc.stop()}catch(e){}bgSrc=null}
-async function bgm(n,v){stopBgm();bg.gain.cancelScheduledValues(0);bg.gain.value=v;try{const s=ctx.createBufferSource();s.buffer=await buf(n);s.loop=true;s.connect(bg);s.start();bgSrc=s}catch(e){toast(n+'.mp3 が未登録です')}}
+let bgA,bgUrl;
+function stopBgm(){if(bgA){bgA.pause();bgA.removeAttribute('src');bgA.load()}if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null}}
+async function bgm(n,v){stopBgm();bg.gain.cancelScheduledValues(0);bg.gain.value=v;const a=await idb('readonly',x=>x.get(n.toLowerCase()));if(!a){toast(n+'.mp3 が未登録です');return}
+ bgUrl=URL.createObjectURL(new Blob([a],{type:'audio/mpeg'}));bgA.src=bgUrl;bgA.loop=true;try{await bgA.play()}catch(e){toast('BGMを再生できません')}}
 function play(n,kind){return new Promise(async ok=>{try{const s=ctx.createBufferSource();s.buffer=await buf(n);s.connect(ctx.destination);one={s,kind};s.onended=()=>{one=null;ok()};s.start()}catch(e){toast(n+'.mp3 が未登録です');ok()}})}
 const stopAnn=()=>{if(one&&one.kind=='ann')try{one.s.stop()}catch(e){}};
 // 駅モード
@@ -97,7 +99,7 @@ async function setMode(m){mode=m;stopAnn();if(one)try{one.s.stop()}catch(e){}S.a
 $('#tS').onclick=()=>ctx&&mode!='S'&&setMode('S');$('#tC').onclick=()=>ctx&&mode!='C'&&setMode('C');
 setInterval(()=>{if(one!==undefined)ui()},500);
 $('#go').onclick=async()=>{try{navigator.audioSession&&(navigator.audioSession.type='playback')}catch(e){}
- ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();bg=ctx.createGain();bg.connect(ctx.destination);
+ ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();bg=ctx.createGain();bg.connect(ctx.destination);bgA=new Audio();bgA.preload='auto';ctx.createMediaElementSource(bgA).connect(bg);
  const w=new DataView(new ArrayBuffer(44+8000));'RIFF'.split('').forEach((c,i)=>w.setUint8(i,c.charCodeAt()));w.setUint32(4,8036,true);'WAVEfmt '.split('').forEach((c,i)=>w.setUint8(8+i,c.charCodeAt()));w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,8000,true);w.setUint32(28,8000,true);w.setUint16(32,1,true);w.setUint16(34,8,true);'data'.split('').forEach((c,i)=>w.setUint8(36+i,c.charCodeAt()));w.setUint32(40,8000,true);for(let i=44;i<8044;i++)w.setUint8(i,128);
  const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));a.loop=true;a.play().catch(()=>{});
  if('mediaSession'in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'リゾートライン放送',artist:'車内・駅放送'});

@@ -80,7 +80,7 @@ async function car(n,kind,after){if(C.busy)return;C.busy=true;C.ann=kind=='ann';
 const arrive=()=>{C.duck=true;C.need=true};
 $('#bNx').onclick=()=>{if($('#bNx').disabled)return;const n=SEQ[C.idx];C.idx=(C.idx+1)%8;car(n,'ann',n[0]=='A'?arrive:null)};
 $('#bOp').onclick=()=>{if($('#bOp').disabled)return;C.open=true;car('OPEN','chime')};
-$('#bCl').onclick=()=>{if($('#bCl').disabled)return;C.open=false;clearTimeout(C.t);C.t=setTimeout(()=>{C.duck=false;fade(cv(),3);C.t=0},5000);car('OPEN','chime')};
+$('#bCl').onclick=()=>{if($('#bCl').disabled)return;C.open=false;C.need=false;clearTimeout(C.t);C.t=setTimeout(()=>{C.duck=false;fade(cv(),3);C.t=0},5000);car('OPEN','chime')};
 $('#bSe').onclick=()=>{if(!$('#bSe').disabled)car('SEAOPEN','ann')};
 $('#bAp').onclick=()=>stn('housou_normal');$('#bDp').onclick=()=>stn('hassha');
 $('#sS').onclick=stopAnn;$('#sC').onclick=stopAnn;
